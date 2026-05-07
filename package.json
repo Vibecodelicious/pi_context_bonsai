@@ -1,0 +1,27 @@
+{
+  "name": "pi-context-bonsai",
+  "version": "0.1.0",
+  "description": "Context Bonsai side project for Pi: per-agent spec and standards holder. The bonsai code is planned in-tree at pi-mono/packages/context-bonsai/ per Pi's monorepo extension architecture.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "STANDARDS.md",
+    "README.md",
+    "src",
+    "test",
+    "docs"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
