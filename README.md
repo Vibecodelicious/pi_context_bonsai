@@ -23,13 +23,16 @@ cd context-bonsai-agents
 git submodule update --init pi
 ```
 
-### Install dependencies
+### Install dependencies and build
 
 ```sh
 cd pi
 npm install
+npm run build
 cd ..
 ```
+
+`npm run build` is required: pi-mono's workspace packages ship as sources, and Pi loads each package's compiled `dist/` at launch. Without the build step, `pi-test.sh` fails with `ERR_MODULE_NOT_FOUND` for the first workspace dependency it tries to load.
 
 ### Wire Context Bonsai into Pi's global extension discovery
 
