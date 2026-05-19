@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FauxModelDefinition, FauxProviderRegistration, FauxResponseStep, Model } from "@mariozechner/pi-ai";
-import { registerFauxProvider } from "@mariozechner/pi-ai";
+import { getApiProvider, registerApiProvider, registerFauxProvider } from "@mariozechner/pi-ai";
 import {
 	type AgentSession,
 	type AgentSessionEvent,
@@ -48,6 +48,19 @@ export interface Harness {
 	getPendingResponseCount: () => number;
 	events: AgentSessionEvent[];
 	tempDir: string;
+	/**
+	 * Reload the session and keep the faux provider usable afterwards.
+	 *
+	 * `AgentSession.reload()` calls `resetApiProviders()`, which clears the
+	 * global pi-ai api registry and re-registers only the built-in providers —
+	 * wiping the uniquely-named faux api that `registerFauxProvider` installed.
+	 * A post-reload `prompt()` would then dispatch to a missing api provider and
+	 * hang to the test timeout. This helper captures the faux api provider
+	 * before the reload and re-registers it afterwards, so reload-driven tests
+	 * are deterministic. Tests that reload then drive another `prompt()` MUST
+	 * use this instead of calling `session.reload()` directly.
+	 */
+	reloadSession: () => Promise<void>;
 	cleanup: () => void;
 }
 
@@ -151,6 +164,16 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		getPendingResponseCount: faux.getPendingResponseCount,
 		events,
 		tempDir,
+		async reloadSession() {
+			// Capture the faux api provider before reload clears the registry.
+			const fauxApiProvider = getApiProvider(faux.api);
+			await session.reload();
+			// `resetApiProviders()` ran during reload and dropped the faux api;
+			// re-register it so post-reload model calls still resolve.
+			if (fauxApiProvider && !getApiProvider(faux.api)) {
+				registerApiProvider(fauxApiProvider);
+			}
+		},
 		cleanup() {
 			session.dispose();
 			faux.unregister();

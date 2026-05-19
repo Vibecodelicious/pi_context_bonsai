@@ -172,7 +172,7 @@ describe("context-bonsai Story P.2: 02-prune", () => {
 		expect(archiveEntries).toHaveLength(1);
 
 		// Reload the session in-place (extension session_start hydrate path).
-		await harness.session.reload();
+		await harness.reloadSession();
 
 		// Issue another turn and check the reloaded transcript still has the
 		// placeholder.

@@ -138,7 +138,7 @@ describe("context-bonsai Story P.3: 03-retrieve", () => {
 		expect(postRetrieveTranscript).toMatch(/assistant:third assistant block \(target end\)/);
 
 		// Reload the session: the tombstone must stick.
-		await harness.session.reload();
+		await harness.reloadSession();
 		harness.appendResponses([
 			(context) => {
 				seenContexts.push(context);
