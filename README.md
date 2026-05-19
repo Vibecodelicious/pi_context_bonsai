@@ -6,73 +6,115 @@ For the shared explanation of Context Bonsai, see the main project README: https
 
 ## Architecture note
 
-Pi's Context Bonsai integration lives in-tree at `pi-mono/packages/context-bonsai/` as a first-party workspace extension via Pi's `ExtensionAPI`. This side repo is intentionally minimal — it holds standards, the per-agent spec reference, and scaffolding that doesn't fit inside the pi-mono monorepo.
+Pi Context Bonsai is a standalone Pi extension. It integrates entirely through
+Pi's public `ExtensionAPI` and makes no modification to Pi itself — there is no
+Pi fork to clone or build. You install a published Pi the normal way, place this
+extension in Pi's user-global extension directory, and Pi auto-discovers it.
 
 ## Installation
 
 ### Prerequisites
 
-- Node.js (Pi's version requirement applies; see [pi-mono](https://github.com/badlogic/pi-mono)).
-- An LLM provider credential set in the environment (e.g., `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`).
+- **Node.js 20 or newer.** Confirm with `node --version`. Pi and this extension
+  both require Node ≥ 20. If you do not have Node, install it from
+  [nodejs.org](https://nodejs.org/) or via your platform's package manager.
+- **npm** (ships with Node). Confirm with `npm --version`.
+- **A published Pi install.** Pi is the `@mariozechner/pi-coding-agent` npm
+  package. If you do not already have it, the install commands below set it up.
+- **An LLM provider credential configured for Pi.** Pi resolves credentials
+  through its own `AuthStorage`: a credential written by `pi login <provider>`
+  (stored in `~/.pi/agent/auth.json`, mode 600), a hand-edited `api_key` entry
+  in that file, or a provider environment variable Pi recognises
+  (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
+  `OPENROUTER_API_KEY`, and others). This README does not cover provider setup;
+  see Pi's own documentation. Context Bonsai adds no credential of its own.
 
-### Clone the parent repository
+The instructions below use Unix shell syntax (Linux and macOS). On Windows, run
+them in WSL or Git Bash, or adapt the path and `ln`/`cp` commands to PowerShell
+equivalents.
+
+### Step 1 — Install Pi
+
+If you do not already have Pi installed, install it globally with npm:
+
+```sh
+npm install -g @mariozechner/pi-coding-agent
+```
+
+Confirm Pi is on your `PATH`:
+
+```sh
+pi --version
+```
+
+If you already run Pi, skip this step and use your existing install.
+
+### Step 2 — Obtain the extension
+
+The extension source lives in this repository (`pi_context_bonsai`), tracked as
+a submodule of the `context-bonsai-agents` coordination repo. Clone it:
 
 ```sh
 git clone https://github.com/Vibecodelicious/context-bonsai-agents.git
 cd context-bonsai-agents
-git submodule update --init pi
+git submodule update --init pi_context_bonsai
 ```
 
-### Install dependencies and build
+After this you have the extension at `pi_context_bonsai/` inside your clone.
 
-```sh
-cd pi
-npm install
-npm run build
-cd ..
-```
+### Step 3 — Wire the extension into Pi's user-global extension directory
 
-`npm run build` is required: pi-mono's workspace packages ship as sources, and Pi loads each package's compiled `dist/` at launch. Without the build step, `pi-test.sh` fails with `ERR_MODULE_NOT_FOUND` for the first workspace dependency it tries to load.
+Pi auto-discovers extensions from `~/.pi/agent/extensions/`. An extension is a
+directory there containing a `package.json` with a `pi.extensions` manifest.
+Placing the extension in this user-global directory makes Pi load it on every
+launch, from every working directory and project.
 
-### Wire Context Bonsai into Pi's global extension discovery
-
-Pi auto-discovers extensions from `~/.pi/agent/extensions/`. From the `context-bonsai-agents` root, create a symlink there pointing at the bonsai package:
+Create the extensions directory and copy the extension into it:
 
 ```sh
 mkdir -p ~/.pi/agent/extensions
-ln -s "$(pwd)/pi/packages/context-bonsai" ~/.pi/agent/extensions/context-bonsai
+cp -R pi_context_bonsai ~/.pi/agent/extensions/context-bonsai
 ```
 
-After this, Pi finds the bonsai extension regardless of which directory you launch Pi from.
-
-### Launch Pi with Context Bonsai
-
-Define a shell function so you can launch the bonsai-integrated Pi from any directory:
+The extension imports Pi's published packages (`@mariozechner/pi-agent-core`,
+`@mariozechner/pi-coding-agent`, `typebox`). Install its runtime dependencies in
+place so those imports resolve:
 
 ```sh
-pi_bonsai() {
-  /absolute/path/to/context-bonsai-agents/pi/pi-test.sh "$@"
-}
+cd ~/.pi/agent/extensions/context-bonsai
+npm install --omit=dev
 ```
 
-Replace `/absolute/path/to/` with the real path on your machine. Add the function to `~/.bashrc`, `~/.zshrc`, or your shell's equivalent so it persists across sessions, then `source` that file or open a new terminal. The name `pi_bonsai` is just an example — choose any name that does not collide with an existing `pi`.
+Pi loads the extension's TypeScript source directly; no separate build step is
+required.
 
-Launch Pi from any project directory:
+### Step 4 — Post-install verification
+
+Launch Pi from any project directory — the extension is wired user-globally, so
+the directory does not matter:
 
 ```sh
 cd ~/your-project
-pi_bonsai
+pi
 ```
-
-### Verify the integration
 
 Inside Pi, send the prompt:
 
 ```
-list your tools
+list the tools available to you
 ```
 
-The response should include `context-bonsai-prune` and `context-bonsai-retrieve` among the available tools. If those names are missing, Pi did not load the extension — check that `~/.pi/agent/extensions/context-bonsai` exists and resolves to a directory containing a `package.json` with a `pi.extensions` field.
+The response should include `context-bonsai-prune` and
+`context-bonsai-retrieve` among the available tools. Their presence confirms Pi
+discovered and loaded the extension.
+
+If those names are missing, Pi did not load the extension. Check that:
+
+- `~/.pi/agent/extensions/context-bonsai/package.json` exists and contains a
+  `pi.extensions` field pointing at `./src/index.ts`;
+- `~/.pi/agent/extensions/context-bonsai/node_modules/` exists (the
+  `npm install --omit=dev` from Step 3 completed);
+- you launched the published `pi`, not some other binary.
 
 ## Usage
 
@@ -81,34 +123,58 @@ Once loaded, the extension registers two model-facing tools:
 - `context-bonsai-prune`
 - `context-bonsai-retrieve`
 
-The model decides when to use those tools based on injected guidance and context-pressure reminders. Pruned ranges are hidden from active model context and replaced with placeholders. Retrieval restores archived ranges by clearing the archive metadata on the anchor message.
+The model decides when to use those tools based on injected guidance and
+context-pressure reminders. Pruned ranges are hidden from active model context
+and replaced with placeholders. Retrieval restores archived ranges by writing a
+tombstone that supersedes the archive metadata.
 
 ## Security disclosure
 
-- **What the extension reads.** The active Pi session transcript and Pi's session storage for that session, in order to resolve prune patterns, build placeholders, and record archive metadata.
-- **Where archive state persists on disk.** Inside Pi's session storage for the running session, under the location Pi itself uses for session state. The extension does not write to other locations.
-- **What is transmitted to the LLM provider.** Placeholder summaries and index terms generated for archived ranges are visible in the active transcript and therefore reach the model in subsequent turns. Archived original content is hidden from the active transcript and is NOT transmitted to the model unless an explicit `context-bonsai-retrieve` call restores it.
-- **Network egress.** The extension does not initiate network calls separately from Pi. All model traffic goes through Pi's existing provider configuration.
+- **What the extension reads.** The active Pi session transcript and Pi's
+  session storage for that session, in order to resolve prune patterns, build
+  placeholders, and record archive metadata.
+- **Where archive state persists on disk.** Inside Pi's session storage for the
+  running session, as Pi custom session entries (`context-bonsai:archive` and
+  `context-bonsai:archive-clear`), written through Pi's own
+  `pi.appendEntry` API. The extension writes to no other location.
+- **What is transmitted to the LLM provider.** Placeholder summaries and index
+  terms generated for archived ranges are visible in the active transcript and
+  therefore reach the model in subsequent turns. Archived original content is
+  hidden from the active transcript and is NOT transmitted to the model unless
+  an explicit `context-bonsai-retrieve` call restores it.
+- **Network egress.** The extension initiates no network calls of its own. All
+  model traffic goes through Pi's existing provider configuration.
 
 ## Uninstall
 
-1. Remove the symlink:
+1. Remove the extension directory:
    ```sh
-   rm ~/.pi/agent/extensions/context-bonsai
+   rm -rf ~/.pi/agent/extensions/context-bonsai
    ```
-2. Optionally remove the shell function from your shell rc file.
-3. Pi will no longer load the bonsai extension on next launch. Archive state stored inside Pi's session storage for past sessions remains; to remove it, delete the affected session(s) through Pi's normal session management.
+2. Pi will no longer load the extension on next launch.
+3. Archive state lives inside Pi's session storage for the sessions where you
+   used it (as `context-bonsai:archive` / `context-bonsai:archive-clear` custom
+   entries). To remove it, delete the affected session(s) through Pi's normal
+   session management. Sessions you never pruned in carry no Context Bonsai
+   state.
+
+Removing the extension directory returns Pi to its pre-install state; Pi itself
+was never modified.
 
 ## Related
 
 - Parent planning repo: [`context-bonsai-agents`](https://github.com/Vibecodelicious/context-bonsai-agents).
-- Agent repo: [`pi-mono` (Vibecodelicious fork of badlogic/pi-mono)](https://github.com/Vibecodelicious/pi-mono); the `feat/context-bonsai-port` branch carries the bonsai integration.
 - Per-agent spec: `docs/agent-specs/pi-context-bonsai-spec.md` (in the parent planning repo).
+- A pinned `pi-mono` reference may be kept in the parent repo for testing; it
+  carries no Context Bonsai code and is not part of the install path.
 
 ## Development
 
 ```sh
 npm install
-npm test          # vitest run
+npm test          # vitest run (unit + integration)
 npm run typecheck # tsc --noEmit
 ```
+
+End-to-end testing against an installed Pi is documented in
+[docs/e2e-testing.md](docs/e2e-testing.md).
