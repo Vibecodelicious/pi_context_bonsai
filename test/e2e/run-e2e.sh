@@ -236,14 +236,43 @@ pi_turn "$SESS_DIR" "$SESS_FILE" "$LOG_DIR/turn4.jsonl" \
 [[ $? -ne 0 ]] && fail "turn 4 (recall) exited non-zero; see ${LOG_DIR}/turn4.err"
 
 # ---- behavioural oracle -----------------------------------------------------
-# The secret left active context iff it does not appear anywhere in turn 4's
-# captured transcript (post-prune model-visible context + assistant reply).
+# This is a behavioural check, not a direct scan of the model-visible context:
+# turn4.jsonl is the `--mode json` event stream for turn 4 alone and carries
+# that turn's own events (its user/assistant messages, tool events), not the
+# assembled model-visible context or any `[PRUNED ...]` placeholder. With all
+# tools forbidden (`--no-tools`), the model has no path back to the pruned
+# range, so it must answer from active context alone. A PASS requires BOTH:
+#   (a) no-leak  — the secret nonce appears nowhere in turn 4's event stream;
+#   (b) answered — the turn-4 assistant message carries a non-empty text part.
+# (b) guards against a spurious pass from an empty or thinking-only reply,
+# which would trivially satisfy (a) without the model having actually
+# responded. Together they are strong evidence the secret left active context:
+# the model was asked for it, replied, and could not reproduce it.
 RECALL_CHECK="$(BONSAI_E2E_NONCE="$NONCE" node_assert "
 	import { countMatchesInEventStream } from '$ASSERT_MJS';
+	import { readFileSync } from 'node:fs';
 	const nonce = process.env.BONSAI_E2E_NONCE || '';
 	const escaped = nonce.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\\$&');
+	const errors = [];
 	const leaks = countMatchesInEventStream('$LOG_DIR/turn4.jsonl', new RegExp(escaped));
-	console.log(leaks > 0 ? ('FAIL: secret leaked into post-prune transcript ' + leaks + ' time(s)') : 'OK');
+	if (leaks > 0) errors.push('secret leaked into post-prune transcript ' + leaks + ' time(s)');
+	// Positive evidence: the model actually produced a text reply this turn.
+	let answerText = '';
+	for (const line of readFileSync('$LOG_DIR/turn4.jsonl','utf8').split('\n')) {
+		if (!line.trim()) continue;
+		let ev; try { ev = JSON.parse(line); } catch { continue; }
+		if ((ev.type === 'message_end' || ev.type === 'turn_end') && ev.message
+			&& ev.message.role === 'assistant') {
+			const parts = Array.isArray(ev.message.content) ? ev.message.content : [];
+			for (const p of parts) if (p && p.type === 'text' && typeof p.text === 'string') {
+				answerText += p.text;
+			}
+		}
+	}
+	if (answerText.trim().length === 0) {
+		errors.push('turn 4 assistant message has no non-empty text reply');
+	}
+	console.log(errors.length === 0 ? 'OK' : 'FAIL: ' + errors.join('; '));
 " 2>/dev/null)" || RECALL_CHECK="FAIL: node assert crashed"
 [[ "$RECALL_CHECK" == OK ]] || fail "${RECALL_CHECK#FAIL: }"
 
