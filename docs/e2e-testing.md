@@ -187,3 +187,14 @@ model-visible proof rather than file presence.
 The session JSONL still contains the original message on disk; Protocol A
 asserts only that the **active model-visible context** no longer carries the
 nonce. It is a behavioural oracle, not a proof of secrecy against logs.
+
+---
+
+## Test Runs
+
+After each `run-e2e.sh` run that certifies a build, append a row recording the
+date, provider/model used, the verdict, and any noteworthy observations.
+
+| Date | Provider/Model | Protocol A | Observations |
+|------|----------------|------------|--------------|
+| 2026-05-18 | (operator-configured) / kimi-k2.5 | PASS | First run of the rewritten installed-Pi harness. Pi launched from a working directory unrelated to the extension; the extension was discovered from `~/.pi/agent/extensions/context-bonsai/`, proving cwd-independent user-global discovery. Model called `context-bonsai-prune` (`isError: false`, `Archived 1 messages …`); turn-4 recall with tools forbidden answered `UNAVAILABLE` — the secret left active context. |
