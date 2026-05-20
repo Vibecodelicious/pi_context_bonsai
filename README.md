@@ -170,6 +170,8 @@ was never modified.
 
 ## Development
 
+See [DEVELOPMENT.md](DEVELOPMENT.md).
+
 ```sh
 npm install
 npm test          # vitest run (unit + integration)
