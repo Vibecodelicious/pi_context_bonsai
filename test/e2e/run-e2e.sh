@@ -43,7 +43,7 @@
 set -uo pipefail
 
 # ---- pinned Pi version (consistent with the side repo's own dependency pin) --
-PI_PKG="@mariozechner/pi-coding-agent@0.69.0"
+PI_PKG="@mariozechner/pi-coding-agent@0.73.1"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # SCRIPT_DIR is <side-repo>/test/e2e ; REPO_DIR is the side-repo clone root.
