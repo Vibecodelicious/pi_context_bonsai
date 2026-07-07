@@ -9,10 +9,12 @@ Shared behavior is defined in the main Context Bonsai spec. Update the spec firs
 ## Implementation Notes
 
 - `src/index.ts` registers the extension and exposes model-facing tools.
-- `src/guards.ts` implements pattern resolution and range validation.
-- `src/archive.ts` defines archive metadata and clear-entry records.
-- `src/placeholder.ts` renders model-visible placeholders.
+- `src/prune-pattern.ts` and `src/prune-pattern-matcher.ts` implement prune-pattern resolution and range validation.
+- `src/prune.ts` and `src/retrieve.ts` implement the prune and retrieve tool handlers.
+- `src/archive-store.ts` defines archive metadata and clear-entry records.
+- `src/context-transform.ts` applies model-visible placeholders to the active transcript.
 - `src/gauge.ts` renders context-pressure guidance.
+- `src/prompt.ts`, `src/schema.ts`, and `src/state.ts` provide injected guidance, tool schemas, and per-session state.
 - `docs/e2e-testing.md` documents live Pi validation.
 
 Archive state is written through Pi's session API as custom entries. The extension does not modify Pi itself.

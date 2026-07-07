@@ -12,7 +12,6 @@
 		]
 	},
 	"files": [
-		"STANDARDS.md",
 		"README.md",
 		"src",
 		"test",

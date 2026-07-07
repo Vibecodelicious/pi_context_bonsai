@@ -161,6 +161,15 @@ tombstone that supersedes the archive metadata.
 Removing the extension directory returns Pi to its pre-install state; Pi itself
 was never modified.
 
+## Provenance and maintenance
+
+This extension is certified against the published Pi release
+`@mariozechner/pi-coding-agent@0.73.1`, verified live on 2026-07-06. The full
+binding record — frozen package identity, drift scan, and the live end-to-end
+run — is in [`docs/binding-verification-0.73.1.md`](docs/binding-verification-0.73.1.md).
+
+This port is kept current by an AI self-maintenance system that forward-ports Context Bonsai onto new upstream releases. See the process specs in the parent repo: https://github.com/Vibecodelicious/context-bonsai-agents/tree/main/docs/agent-specs
+
 ## Related
 
 - Parent planning repo: [`context-bonsai-agents`](https://github.com/Vibecodelicious/context-bonsai-agents).
